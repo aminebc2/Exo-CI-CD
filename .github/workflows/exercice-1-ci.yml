@@ -1,6 +1,7 @@
 name: Exercice 1 - CI
 
-on: [push]
+on:
+  push:
 
 jobs:
   test:
