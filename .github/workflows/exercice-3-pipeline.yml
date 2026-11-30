@@ -1,0 +1,101 @@
+name: Exercice 3 - Pipeline CI CD
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Choisir un environnement"
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+        default: staging
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Installer les dependances
+        run: npm ci
+
+      - name: Lancer le build
+        run: npm run build
+
+      - name: Publier le build
+        uses: actions/upload-artifact@v4
+        with:
+          name: application
+          path: dist/
+          if-no-files-found: error
+
+  test:
+    needs: build
+
+    strategy:
+      max-parallel: 2
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+        os: [ubuntu-latest, windows-latest]
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Installer les dependances
+        run: npm ci
+
+      - name: Recuperer le build
+        uses: actions/download-artifact@v4
+        with:
+          name: application
+          path: dist/
+
+      - name: Lancer les tests
+        run: npm test
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+
+    steps:
+      - name: Recuperer le build
+        uses: actions/download-artifact@v4
+        with:
+          name: application
+          path: dist/
+
+      - name: Simuler le deploiement
+        run: |
+          echo "Deploiement vers ${{ inputs.environment }}"
+          echo "API URL : ${{ vars.API_URL }}"
+
+      - name: Resume du deploiement
+        run: |
+          echo "## Resume du deploiement" >> $GITHUB_STEP_SUMMARY
+          echo "Cible : ${{ inputs.environment }}" >> $GITHUB_STEP_SUMMARY
+          echo "URL : ${{ vars.API_URL }}" >> $GITHUB_STEP_SUMMARY
+          echo "Commit : ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
