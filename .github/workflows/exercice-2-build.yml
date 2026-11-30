@@ -1,0 +1,45 @@
+name: Exercice 2 - Build
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Recuperer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Installer les dependances
+        run: npm ci
+
+      - name: Lancer le build
+        run: npm run build
+
+      - name: Verifier le build
+        run: |
+          if [ ! -f dist/index.html ]; then
+            echo "::error::Le fichier de build est absent"
+            exit 1
+          fi
+
+      - name: Sauvegarder le build
+        uses: actions/upload-artifact@v4
+        with:
+          name: application
+          path: dist/
+
+      - name: Resume du build
+        if: always()
+        run: |
+          echo "## Resume du build" >> $GITHUB_STEP_SUMMARY
+          echo "Statut : ${{ job.status }}" >> $GITHUB_STEP_SUMMARY
+          echo "Commit : ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
+          echo "Date : $(date)" >> $GITHUB_STEP_SUMMARY
